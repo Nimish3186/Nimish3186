@@ -1,0 +1,46 @@
+{
+  "username": "Nimish3186",
+  "shortName": "NIMISH",
+  "role": "Aspiring infrastructure engineer: Linux and cloud",
+  "location": "India",
+  "color": "red",
+  "photo": { "file": "avatar.jpg", "crop": { "x": 0.16, "y": 0.04, "size": 0.68 }, "detail": 0.4, "grid": 72 },
+  "hide": [ "about" ],
+  "about": [
+    { "message": "learn: VAPT, cloud security and DSA in Java", "date": "now" },
+    { "message": "feat: build miniVPN, an encrypted tunnel from scratch", "date": "Aug 2026" },
+    { "message": "feat: ship Threatlens, a log-based threat detector", "date": "Jul 2026" },
+    { "message": "feat: release tabKiller, a Chrome extension", "date": "May 2026" },
+    { "message": "init: join GitHub", "date": "Sep 2024" }
+  ],
+  "stack": [
+    { "name": "Linux", "icon": "linux" },
+    { "name": "Bash", "icon": "gnubash" },
+    { "name": "Python", "icon": "python" },
+    { "name": "AWS", "icon": "aws" },
+    { "name": "Git", "icon": "git" },
+    { "name": "GitHub", "icon": "github" },
+    { "name": "MySQL", "icon": "mysql" },
+    { "name": "VirtualBox", "icon": "virtualbox" },
+    { "name": "pfSense", "icon": "pfsense" },
+    { "name": "Snort", "icon": "snort" },
+    { "name": "Wireshark", "icon": "wireshark" },
+    { "name": "Nmap", "icon": "nmap" },
+    { "name": "Packet Tracer", "icon": "cisco" },
+    { "name": "Kali Linux", "icon": "kalilinux" },
+    { "name": "Flask", "icon": "flask" },
+    { "name": "Vercel", "icon": "vercel" }
+  ],
+  "projects": [
+    { "name": "miniVPN", "url": "https://github.com/Nimish3186/miniVPN", "description": "Encrypted VPN tunnel over a Linux TUN interface, with NAT and full-tunnel routing and a two-namespace test lab.", "language": "Python", "tags": [ "networking", "linux", "vpn" ] },
+    { "name": "Threatlens", "url": "https://github.com/Nimish3186/Threatlens", "description": "Log monitoring tool that reads Linux, firewall and mobile logs, raises alerts and shows them on a web dashboard.", "language": "Python", "tags": [ "logs", "monitoring", "flask" ] },
+    { "name": "Port-Scanner-Python", "url": "https://github.com/Nimish3186/Port-Scanner-Python", "description": "Checks common ports across one or more hosts and reads service banners, built on plain Python sockets.", "language": "Python", "tags": [ "networking", "sockets" ] },
+    { "name": "pcap_extractor", "url": "https://github.com/Nimish3186/pcap_extractor", "description": "Searches packet captures for logins and cookies sent in plain text, and saves what it finds to a report.", "language": "Python", "tags": [ "scapy", "packets" ] }
+  ],
+  "links": [
+    { "label": "Portfolio", "icon": "globe", "url": "https://nimish-portfolio-web.vercel.app/" },
+    { "label": "GitHub", "icon": "github", "url": "https://github.com/Nimish3186" },
+    { "label": "LinkedIn", "icon": "linkedin", "url": "https://www.linkedin.com/in/nimish-jindal-0abb31329" },
+    { "label": "Email", "icon": "gmail", "url": "mailto:nimishjindal3186@gmail.com" }
+  ]
+}
