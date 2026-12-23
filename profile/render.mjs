@@ -199,6 +199,7 @@ function nameColumns(name) {
 
 // ---------- portrait: a grid of brightness values, null = background ----------
 const GRID = config.photo.grid ?? 40;
+const coverage = Array(GRID * GRID).fill(1); // how much of each square the person fills
 async function portrait() {
   const file = here(`./${config.photo.file}`);
   if (!existsSync(file)) {
@@ -240,14 +241,16 @@ async function portrait() {
   // Average brightness of each square, counting only pixels that are part of the person.
   const lum = Array.from({ length: GRID * GRID }, (_, i) => {
     const [c0, r0] = [(i % GRID) * K, Math.floor(i / GRID) * K];
-    let [sum, n] = [0, 0];
+    let [sum, n, filled] = [0, 0, 0];
     for (let r = r0; r < r0 + K; r++) for (let c = c0; c < c0 + K; c++) {
+      if (!empty[r * N + c]) filled++;
       if (nearEdge(c, r)) continue;
       const [red, green, blue] = at(r * N + c);
       sum += 0.2126 * red + 0.7152 * green + 0.0722 * blue;
       n++;
     }
-    return n > (K * K) / 4 ? sum / n : null;
+    coverage[i] = filled / (K * K);
+    return n > 0 && coverage[i] > 0.3 ? sum / n : null;
   });
   // Boost detail: push each square away from the average of the squares around it.
   const detail = config.photo.detail ?? 1;
@@ -343,11 +346,16 @@ function header(t, mode) {
     const step = mode === 'dark' ? v : 1 - v; // light mode: dark parts get the strong colour
     const delay = Math.round(((col + row) / (2 * GRID - 2)) * 24 + rand() * 12);
     if (!groups.has(delay)) groups.set(delay, []);
-    groups.get(delay).push([col, row, shades[Math.round(step * 6)]]);
+    groups.get(delay).push([col, row, shades[Math.round(step * 6)], Math.min(1, 0.35 + 0.65 * coverage[i])]);
   });
   for (const [delay, cells] of [...groups].sort((a, b) => a[0] - b[0])) {
     c.add(`<g class="${c.anim('fade', delay / 20)}">`);
-    for (const [col, row, fill] of cells) c.rect(30 + col * pitch, 30 + row * pitch, dot, fill);
+    // Squares on the outline shrink to fit it, which makes the edge look round.
+    for (const [col, row, fill, scale] of cells) {
+      const size = dot * scale;
+      const inset = (dot - size) / 2;
+      c.rect(30 + col * pitch + inset, 30 + row * pitch + inset, size, fill, '', size * (config.photo.round ?? 0.22));
+    }
     c.add('</g>');
   }
 
@@ -405,14 +413,15 @@ function about(t) {
 
 function stack(t) {
   const gap = 14;
-  const w = (FULL - 60 - gap * 7) / 8;
   const h = 124;
   const rows = Math.ceil(config.stack.length / 8);
+  const cols = Math.ceil(config.stack.length / rows); // up to 8, kept even between rows
+  const w = (FULL - 60 - gap * (cols - 1)) / cols;
   const c = new Card(FULL, 76 + rows * (h + gap) + 16, t, `Stack: ${config.stack.map((s) => s.name).join(', ')}`);
   c.heading('ls ~/stack');
   config.stack.forEach((s, i) => {
-    const x = 30 + (i % 8) * (w + gap);
-    const y = 76 + Math.floor(i / 8) * (h + gap);
+    const x = 30 + (i % cols) * (w + gap);
+    const y = 76 + Math.floor(i / cols) * (h + gap);
     c.add(`<g class="${c.anim('flip', 0.1 + i * 0.13)}"><rect x="${r1(x)}" y="${y}" width="${r1(w)}" height="${h}" rx="14" fill="${t.levels[0]}"/>`);
     c.add(icon(s.icon, x + w / 2 - 22, y + 22, 44, t.accent));
     c.text(x + w / 2, y + 100, s.name, { size: 17, anchor: 'middle' });

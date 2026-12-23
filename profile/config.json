@@ -4,7 +4,7 @@
   "role": "Aspiring infrastructure engineer: Linux and cloud",
   "location": "India",
   "color": "red",
-  "photo": { "file": "avatar.jpg", "crop": { "x": 0.16, "y": 0.04, "size": 0.68 }, "detail": 0.4, "grid": 72 },
+  "photo": { "file": "avatar.jpg", "crop": { "x": 0.16, "y": 0.04, "size": 0.68 }, "detail": 0.4, "grid": 72, "round": 0.4 },
   "hide": [ "about" ],
   "about": [
     { "message": "learn: VAPT, cloud security and DSA in Java", "date": "now" },
@@ -22,8 +22,6 @@
     { "name": "GitHub", "icon": "github" },
     { "name": "MySQL", "icon": "mysql" },
     { "name": "VirtualBox", "icon": "virtualbox" },
-    { "name": "pfSense", "icon": "pfsense" },
-    { "name": "Snort", "icon": "snort" },
     { "name": "Wireshark", "icon": "wireshark" },
     { "name": "Nmap", "icon": "nmap" },
     { "name": "Packet Tracer", "icon": "cisco" },
