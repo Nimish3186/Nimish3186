@@ -234,47 +234,52 @@ async function portrait() {
     if (i >= N) queue.push(i - N);
     if (i < N * (N - 1)) queue.push(i + N);
   }
+  // Trim the outline a little: its pixels are tinted by the old background.
+  const trim = Math.round(N / 90);
   const nearEdge = (c, r) => {
-    for (let y = Math.max(0, r - 4); y <= Math.min(N - 1, r + 4); y++) for (let x = Math.max(0, c - 4); x <= Math.min(N - 1, c + 4); x++) if (empty[y * N + x]) return true;
+    for (let y = Math.max(0, r - trim); y <= Math.min(N - 1, r + trim); y += 2) for (let x = Math.max(0, c - trim); x <= Math.min(N - 1, c + trim); x += 2) if (empty[y * N + x]) return true;
     return false;
   };
-  // Average brightness of each square, counting only pixels that are part of the person.
+  // Average brightness of each dot, counting only pixels that are part of the person.
   const lum = Array.from({ length: GRID * GRID }, (_, i) => {
     const [c0, r0] = [(i % GRID) * K, Math.floor(i / GRID) * K];
-    let [sum, n, filled] = [0, 0, 0];
+    let [sum, n] = [0, 0];
     for (let r = r0; r < r0 + K; r++) for (let c = c0; c < c0 + K; c++) {
-      if (!empty[r * N + c]) filled++;
       if (nearEdge(c, r)) continue;
       const [red, green, blue] = at(r * N + c);
       sum += 0.2126 * red + 0.7152 * green + 0.0722 * blue;
       n++;
     }
-    coverage[i] = filled / (K * K);
-    return n > 0 && coverage[i] > 0.3 ? sum / n : null;
+    coverage[i] = n / (K * K);
+    return coverage[i] > 0.3 ? Math.log(8 + sum / n) : null; // log, so shadows keep their detail
   });
-  // Boost detail: push each square away from the average of the squares around it.
-  const detail = config.photo.detail ?? 1;
-  const R = Math.round(GRID / 10);
-  const sharpened = lum.map((v, i) => {
-    if (v === null) return null;
-    const [c, r] = [i % GRID, Math.floor(i / GRID)];
-    let [sum, n] = [0, 0];
-    for (let y = Math.max(0, r - R); y <= Math.min(GRID - 1, r + R); y++) for (let x = Math.max(0, c - R); x <= Math.min(GRID - 1, c + R); x++) {
-      const near = lum[y * GRID + x];
-      if (near !== null) { sum += near; n++; }
+  // Blur that ignores the background, so no bright rim appears along the outline.
+  const blur = (values, sigma) => {
+    const reach = Math.ceil(sigma * 2.5);
+    const weights = Array.from({ length: reach * 2 + 1 }, (_, k) => Math.exp(-((k - reach) ** 2) / (2 * sigma * sigma)));
+    let [v, w] = [values.map((x) => x ?? 0), values.map((x) => (x === null ? 0 : 1))];
+    for (const step of [1, GRID]) {
+      const pass = (src) => src.map((_, i) => {
+        const p = step === 1 ? i % GRID : Math.floor(i / GRID);
+        let total = 0;
+        for (let k = -reach; k <= reach; k++) if (p + k >= 0 && p + k < GRID) total += src[i + k * step] * weights[k + reach];
+        return total;
+      });
+      [v, w] = [pass(v), pass(w)];
     }
-    return v + detail * (v - sum / n);
-  });
-  // Stretch the contrast, half by value and half by rank, so all 7 shades get used.
-  const sorted = sharpened.filter((v) => v !== null).sort((p, q) => p - q);
-  const last = Math.max(1, sorted.length - 1);
-  const lo = sorted[Math.floor(last * 0.03)] ?? 0;
-  const hi = sorted[Math.floor(last * 0.97)] ?? 255;
-  return sharpened.map((v) => {
-    if (v === null) return null;
-    const value = Math.min(1, Math.max(0, (v - lo) / (hi - lo || 1)));
-    return (value + sorted.indexOf(v) / last) / 2;
-  });
+    return v.map((x, i) => (w[i] ? x / w[i] : 0));
+  };
+  // Even out the light from one side, then bring up the features.
+  const { even = 0.5, detail = 1.3 } = config.photo;
+  const light = blur(lum, GRID / 7);
+  const soft = blur(lum, GRID / 90);
+  const inside = light.filter((_, i) => lum[i] !== null);
+  const middle = inside.reduce((n, v) => n + v, 0) / inside.length;
+  const toned = lum.map((v, i) => (v === null ? null : middle + (1 - even) * (light[i] - middle) + detail * (soft[i] - light[i]) + 1.2 * (v - soft[i])));
+  const sorted = toned.filter((v) => v !== null).sort((p, q) => p - q);
+  const lo = sorted[Math.floor(sorted.length * 0.02)] ?? 0;
+  const hi = sorted[Math.floor(sorted.length * 0.985)] ?? 1;
+  return toned.map((v) => (v === null ? null : Math.min(1, Math.max(0, (v - lo) / (hi - lo || 1)))));
 }
 function padlock() {
   return Array.from({ length: GRID * GRID }, (_, i) => {
@@ -334,27 +339,32 @@ function header(t, mode) {
   const c = new Card(FULL, 420, t, `${config.shortName}. ${config.role}. ${config.location}.`);
   const rand = rng('header');
   const pitch = 360 / GRID;
-  const dot = pitch * 0.84;
-  const shades = ramp(t.levels.slice(1), 7);
-
-  // Squares sharing a start time share a group: far fewer animations to run.
+  // Portrait shades reach a bit past the usual five, for deeper shadows and highlights.
+  const tones = [mix(t.levels[0], t.levels[1], 0.75), ...t.levels.slice(1), mix(t.levels[4], t.text, mode === 'dark' ? 0.4 : 0.35)];
+  const shades = ramp(tones, 14);
+  // Each dot is a zero-length line with round ends: a few bytes instead of a whole element.
+  const dots = (cells, color, size) => `<path d="${cells.map(([col, row]) => `M${r1(30 + (col + 0.5) * pitch)} ${r1(30 + (row + 0.5) * pitch)}h.01`).join('')}" stroke="${color}" stroke-width="${r1(size)}" stroke-linecap="round" fill="none"/>`;
+  const blank = [];
   const groups = new Map();
   face.forEach((v, i) => {
     const col = i % GRID;
     const row = Math.floor(i / GRID);
-    if (v === null) { c.rect(30 + col * pitch, 30 + row * pitch, dot, t.levels[0]); return; }
-    const step = mode === 'dark' ? v : 1 - v; // light mode: dark parts get the strong colour
+    if (v === null) { blank.push([col, row]); return; }
+    const step = Math.round((mode === 'dark' ? v : 1 - v) * 13); // light mode: dark parts get the strong colour
+    const size = Math.round((0.45 + 0.55 * coverage[i]) * 5) / 5; // dots on the outline shrink to fit it
     const delay = Math.round(((col + row) / (2 * GRID - 2)) * 24 + rand() * 12);
-    if (!groups.has(delay)) groups.set(delay, []);
-    groups.get(delay).push([col, row, shades[Math.round(step * 6)], Math.min(1, 0.35 + 0.65 * coverage[i])]);
+    if (!groups.has(delay)) groups.set(delay, new Map());
+    const key = `${step} ${size}`;
+    if (!groups.get(delay).has(key)) groups.get(delay).set(key, []);
+    groups.get(delay).get(key).push([col, row]);
   });
-  for (const [delay, cells] of [...groups].sort((a, b) => a[0] - b[0])) {
+  c.add(dots(blank, t.levels[0], pitch * 0.7));
+  // Dots sharing a start time share a group: far fewer animations to run.
+  for (const [delay, byLook] of [...groups].sort((a, b) => a[0] - b[0])) {
     c.add(`<g class="${c.anim('fade', delay / 20)}">`);
-    // Squares on the outline shrink to fit it, which makes the edge look round.
-    for (const [col, row, fill, scale] of cells) {
-      const size = dot * scale;
-      const inset = (dot - size) / 2;
-      c.rect(30 + col * pitch + inset, 30 + row * pitch + inset, size, fill, '', size * (config.photo.round ?? 0.22));
+    for (const [key, cells] of byLook) {
+      const [step, size] = key.split(' ').map(Number);
+      c.add(dots(cells, shades[step], pitch * 0.92 * size));
     }
     c.add('</g>');
   }
